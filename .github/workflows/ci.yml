@@ -24,3 +24,5 @@ jobs:
         run: python -m transcript_forge.cli frames
       - name: Parser smoke test
         run: python -m transcript_forge.cli extract examples/sample_meeting.txt
+      - name: Analysis smoke test
+        run: python -m transcript_forge.cli analyze examples/sample_meeting.txt --out /tmp/analysis.json --window 8

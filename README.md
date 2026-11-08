@@ -102,6 +102,38 @@ Reasoning models served by vLLM need two settings that fail **silently**:
 
 Both are handled in `transcript_forge/llm.py`.
 
+## Structural analysis (no model)
+
+`analyze` runs deterministic counting and pattern matching over a parsed transcript — useful
+before any model touches it, because the numbers are reproducible and free:
+
+```bash
+transcript-forge analyze call.md --window 8 --out analysis.json
+transcript-forge analyze call.md --config my-topics.json
+```
+
+It reports speaker dynamics (turns, share of floor, words per turn), topic clusters, named
+practices, figurative passages, a sentiment trajectory per window, and claim-bearing passages.
+
+Topic clusters, practice patterns, metaphor domains, the sentiment lexicon and the noise-speaker
+list are **config, not source**. `--config` merges a JSON file over the defaults and rejects unknown
+keys instead of silently ignoring them.
+
+What it deliberately does not do:
+
+- **No inference.** A passage with "I think" is reported as claim-shaped, not as a claim worth
+  keeping. A passage with "like a" is reported as figurative, not as a metaphor with a meaning.
+- **No silent deletion.** Speaker labels that look like ASR junk are reported under
+  `suspect_labels` and kept. A two-letter label may be a real person, and dropping speech is worse
+  than keeping a noisy label.
+- **No hidden caps.** Proposition lists report `total_found` and `truncated`, so a capped list never
+  looks complete.
+
+Five defects are fixed relative to the script this was ported from, each pinned by a test: substring
+term counting (`art` inside `partial`, `we` inside `were`), a `by_speaker` metaphor breakdown that
+actually counted turns, triple-counted metaphors per passage, sentiment scored over distinct words
+with punctuation attached, and proposition deduplication on a 50-character prefix.
+
 ## Verified
 
 Run 2026-11-03 against a live vLLM endpoint:
@@ -117,7 +149,7 @@ Run 2026-11-03 against a live vLLM endpoint:
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 12 tests
+python3 -m unittest discover -s tests -v    # 43 tests
 ```
 
 CI runs the suite on Python 3.10 and 3.12, plus the frame invariant and a parser smoke test

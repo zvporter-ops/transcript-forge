@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .analyze import analyze, load_config
 from .distill import resolve_model, run_one
 from .extract import parse, quote_gate, to_dict
 from .frames import FRAMES, build_prompt, validate_frame
@@ -64,6 +65,30 @@ def _cmd_distill(args):
     return 1 if failures else 0
 
 
+def _cmd_analyze(args):
+    text = Path(args.path).read_text(encoding="utf-8", errors="replace")
+    config = load_config(args.config)
+    data = analyze(parse(text), config, window=args.window)
+    if args.out:
+        Path(args.out).write_text(json.dumps(data, indent=2), encoding="utf-8")
+        print(f"wrote {args.out}")
+    print(f"format={data['format']} segments={data['segments']} "
+          f"speakers={len(data['speaker_counts'])}")
+    if data["suspect_labels"]:
+        print("  suspect labels kept: " + ", ".join(sorted(data["suspect_labels"])))
+    for name, entry in data["speaker_dynamics"]["profiles"].items():
+        print(f"  {name}: {entry['turns']} turns ({entry['turn_share']:.0%} of floor), "
+              f"{entry['avg_turn_words']} words/turn")
+    if data["topics"]["clusters"]:
+        print("  topics: " + ", ".join(f"{k}={v}" for k, v in
+                                       list(data["topics"]["clusters"].items())[:6]))
+    print(f"  practices={len(data['practices'])} metaphor passages={data['metaphors']['passages']} "
+          f"claims={data['propositions']['total_found']}"
+          + (" (truncated)" if data["propositions"]["truncated"] else "")
+          + f" sentiment={data['sentiment']['direction']} ({data['sentiment']['overall_valence']:+.2f})")
+    return 0
+
+
 def _cmd_frames(_args):
     for name in sorted(FRAMES):
         gaps = validate_frame(name)
@@ -110,6 +135,13 @@ def build_parser():
 
     frames = sub.add_parser("frames", help="list frames and check their section invariant")
     frames.set_defaults(func=_cmd_frames)
+
+    analyse = sub.add_parser("analyze", help="deterministic structural analysis, no model call")
+    analyse.add_argument("path")
+    analyse.add_argument("--config", help="JSON config overriding topic/practice/lexicon defaults")
+    analyse.add_argument("--window", type=int, default=20, help="segments per sentiment window")
+    analyse.add_argument("--out", help="write analysis JSON here")
+    analyse.set_defaults(func=_cmd_analyze)
 
     gate = sub.add_parser("quote-gate", help="verify every quoted span exists in the source")
     gate.add_argument("artifact")
