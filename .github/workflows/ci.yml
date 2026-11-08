@@ -28,3 +28,7 @@ jobs:
         run: python -m transcript_forge.cli analyze examples/sample_meeting.txt --out /tmp/analysis.json --window 8
       - name: Anchor gate smoke test
         run: python -m transcript_forge.cli anchor-gate examples/anchor-citations.md examples/anchors.json
+      - name: Brief smoke test
+        run: python -m transcript_forge.cli brief --source examples --config examples/brief-config.json --out /tmp/briefs
+      - name: Brief coverage smoke test
+        run: python -m transcript_forge.cli brief --source examples --out /tmp/briefs --coverage

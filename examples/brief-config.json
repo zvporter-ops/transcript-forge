@@ -1,0 +1,5 @@
+{
+  "frameworks": ["RACI", "OKR", "MoSCoW", "5 Whys", "SWOT"],
+  "exclude_frontmatter": {"shadow_hunter": "false"},
+  "stem_aliases": {"2026-04-11 session": "2026-04-11 Session"}
+}

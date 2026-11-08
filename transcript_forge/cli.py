@@ -10,6 +10,7 @@ from typing import Any
 
 from . import __version__
 from .analyze import analyze, load_config
+from .brief import coverage, load_config as load_brief_config, run as run_briefs
 from .anchors import anchor_gate, load_anchor_index
 from .distill import resolve_model, run_one
 from .extract import parse, quote_gate, to_dict
@@ -135,6 +136,18 @@ def _cmd_anchor_gate(args):
     return 0
 
 
+def _cmd_brief(args):
+    config = load_brief_config(args.config)
+    if args.coverage:
+        reading = coverage(args.source, args.source + ([args.out] if args.out else []), config)
+        print(json.dumps(reading, indent=2))
+        return 0
+    report = run_briefs(args.source, out_dir=args.out, config=config,
+                        target=args.target, force=args.force)
+    print(json.dumps(report, indent=2))
+    return 0 if report["status"] == "ok" else 1
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="transcript-forge",
@@ -170,6 +183,17 @@ def build_parser():
     analyse.add_argument("--window", type=int, default=20, help="segments per sentiment window")
     analyse.add_argument("--out", help="write analysis JSON here")
     analyse.set_defaults(func=_cmd_analyze)
+
+    brief = sub.add_parser("brief", help="write deterministic briefs for transcripts, no model call")
+    brief.add_argument("--source", action="append", required=True,
+                       help="directory of transcripts (repeatable)")
+    brief.add_argument("--out", help="brief output directory (default: beside each source)")
+    brief.add_argument("--config", help="JSON config: frameworks, exclude_frontmatter, aliases")
+    brief.add_argument("--target", help="only this stem")
+    brief.add_argument("--force", action="store_true", help="overwrite existing briefs")
+    brief.add_argument("--coverage", action="store_true",
+                       help="report which sources have a brief instead of writing")
+    brief.set_defaults(func=_cmd_brief)
 
     gate = sub.add_parser("quote-gate", help="verify every quoted span exists in the source")
     gate.add_argument("artifact")

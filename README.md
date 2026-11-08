@@ -90,6 +90,44 @@ Add a frame by appending to `FRAMES` in `transcript_forge/frames.py`. `validate_
 declared heading actually appears in the prompt — a frame that declares headings it never asks for ships a
 document whose shape was never requested, and the completeness check would pass against nothing.
 
+## Briefs (no model call)
+
+`brief` writes a deterministic one-page brief per transcript: framework names present, quoted
+spans, word and turn counts. It does not summarise, decide, or invent open questions — the brief
+says so on its own face.
+
+```bash
+transcript-forge brief --source raw/ --out wiki/briefs/ --config examples/brief-config.json
+transcript-forge brief --source raw/ --out wiki/briefs/ --coverage
+```
+
+Framework names, the frontmatter key that marks a capture as out of scope, and stem aliases all
+come from JSON config; the package ships no domain vocabulary of its own.
+
+```json
+{
+  "frameworks": ["RACI", "OKR"],
+  "exclude_frontmatter": {"shadow_hunter": "false"},
+  "stem_aliases": {"2026-04-11 session": "2026-04-11 Session"}
+}
+```
+
+Four behaviours the original generator got wrong, each pinned by a test:
+
+1. **It read `sys.argv` inside `run()`.** A library call's overwrite behaviour depended on how the
+   process was launched: `run(force=False)` still overwrote if `--force` appeared on the command
+   line. Overwrite refusal is a parameter now.
+2. **Briefs briefed briefs.** Files named like briefs are excluded before being opened, so
+   `brief - brief - brief - …` cannot recur.
+3. **Frameworks were detected in frontmatter.** Routing metadata and injected action lines were
+   scanned along with the body. Detection reads the body only.
+4. **Coverage searched one directory.** Briefs written to another folder read as gaps. Coverage
+   takes every directory it is given and normalises `:`/`_`/space/hyphen before comparing.
+
+Quote extraction was also repaired: real transcripts put quoted speech *inside* a turn line
+(`00:03 - Ana: "the map is not the territory"`), and the old rule only looked at lines that began
+with a quote character, so it found nothing.
+
 ## The vLLM trap this repo exists to avoid
 
 Reasoning models served by vLLM need two settings that fail **silently**:
