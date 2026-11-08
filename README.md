@@ -134,6 +134,33 @@ term counting (`art` inside `partial`, `we` inside `were`), a `by_speaker` metap
 actually counted turns, triple-counted metaphors per passage, sentiment scored over distinct words
 with punctuation attached, and proposition deduplication on a 50-character prefix.
 
+## Anchors, source caps, staleness
+
+Three guards that live in code rather than in the prompt:
+
+**Anchors.** A long source usually has a stable external structure — handbook chapters, contract
+clauses, spec sections. Pass an index and the distillation may only cite from it:
+
+```bash
+transcript-forge distill call.md --anchors handbook.json
+transcript-forge anchor-gate out/distill-passA.md handbook.json
+```
+
+The prompt lists the valid ids and asks for `[[id]]` citations. `anchor-gate` then extracts every
+`[[...]]` span and checks it against the index — the same mechanical shape as the quote gate. An
+anchor that does not exist is a fabricated citation, and a run containing one is `INCOMPLETE`.
+Index files are `[{"id": "ch01", "title": "..."}]` or `{"ch01": "..."}`; duplicate ids are refused.
+
+**Source caps.** `--max-chars` (default 180000) truncates the source with an explicit marker in
+the prompt and records `truncated: true` plus `source_chars_read` in the result. Silently sending a
+prefix is worse than failing: both passes reason about part of the call and the quote gate compares
+against the same prefix, so nothing can catch the omission.
+
+**Staleness.** Pass A records a `source_sha`. Re-running against an unchanged source returns `SKIP`
+and makes no model call. If the transcript changed, the old Pass A is kept as
+`distill-passA.stale-<sha>.md` and the run repeats with a `rerun_reason` — an analysis that looks
+current but describes an older export is the more dangerous failure.
+
 ## Verified
 
 Run 2026-11-03 against a live vLLM endpoint:
@@ -149,7 +176,7 @@ Run 2026-11-03 against a live vLLM endpoint:
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 43 tests
+python3 -m unittest discover -s tests -v    # 70 tests
 ```
 
 CI runs the suite on Python 3.10 and 3.12, plus the frame invariant and a parser smoke test

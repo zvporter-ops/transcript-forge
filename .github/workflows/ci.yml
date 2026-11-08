@@ -26,3 +26,5 @@ jobs:
         run: python -m transcript_forge.cli extract examples/sample_meeting.txt
       - name: Analysis smoke test
         run: python -m transcript_forge.cli analyze examples/sample_meeting.txt --out /tmp/analysis.json --window 8
+      - name: Anchor gate smoke test
+        run: python -m transcript_forge.cli anchor-gate examples/anchor-citations.md examples/anchors.json

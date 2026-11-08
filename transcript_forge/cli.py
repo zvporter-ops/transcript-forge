@@ -10,6 +10,7 @@ from typing import Any
 
 from . import __version__
 from .analyze import analyze, load_config
+from .anchors import anchor_gate, load_anchor_index
 from .distill import resolve_model, run_one
 from .extract import parse, quote_gate, to_dict
 from .frames import FRAMES, build_prompt, validate_frame
@@ -36,6 +37,7 @@ def _cmd_distill(args):
     base = resolve_endpoint(args.base_url, env)
     key = resolve_key(env)
     model = resolve_model(base, key, args.model)
+    anchors = load_anchor_index(args.anchors) if args.anchors else None
     sources = []
     target = Path(args.path)
     if target.is_dir():
@@ -52,14 +54,21 @@ def _cmd_distill(args):
         try:
             result: dict[str, Any] = run_one(source, out_dir, frame=args.frame, base=base, key=key,
                                              model=model, max_tokens=args.max_tokens,
-                                             timeout=args.timeout, force=args.force)
+                                             timeout=args.timeout, force=args.force,
+                                             max_chars=args.max_chars, anchors=anchors)
         except (EndpointError, ModelError) as exc:
             print(f"[fail] {source.name}: {exc}", file=sys.stderr)
             failures += 1
             continue
         print(f"[{result['status']}] {source.name} frame={result.get('frame')} -> {out_dir}")
+        if result.get("truncated"):
+            print(f"  SOURCE TRUNCATED: read {result['source_chars_read']} of {result['source_chars']} chars")
+        if result.get("rerun_reason"):
+            print("  " + result["rerun_reason"])
         if result.get("passA", {}).get("missing_sections"):
             print("  missing sections: " + ", ".join(result["passA"]["missing_sections"]))
+        if result.get("passA", {}).get("fabricated_anchors"):
+            print("  fabricated anchors: " + ", ".join(result["passA"]["fabricated_anchors"]))
         if result["status"] != "OK":
             failures += 1
     return 1 if failures else 0
@@ -110,6 +119,22 @@ def _cmd_quote_gate(args):
     return 1
 
 
+def _cmd_anchor_gate(args):
+    index = load_anchor_index(args.index)
+    artifact = Path(args.artifact).read_text(encoding="utf-8", errors="replace")
+    reading = anchor_gate(artifact, index)
+    if reading["invalid"]:
+        print(f"anchor gate FAILED: {len(reading['invalid'])} cited anchor(s) not in the index")
+        for name in reading["invalid"]:
+            print(f"  - {name}")
+        return 1
+    if not reading["cited"]:
+        print("anchor gate: no anchors cited (nothing to verify)")
+        return 0
+    print(f"anchor gate clean: {len(reading['used'])} cited anchor(s) all exist in the index")
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="transcript-forge",
@@ -131,6 +156,9 @@ def build_parser():
     distill.add_argument("--max-tokens", type=int, default=16000)
     distill.add_argument("--timeout", type=int, default=900)
     distill.add_argument("--force", action="store_true", help="overwrite an existing pass A")
+    distill.add_argument("--max-chars", type=int, default=180000,
+                         help="hard cap on source characters; truncation is reported")
+    distill.add_argument("--anchors", help="JSON anchor index; cites must be [[id]] from it")
     distill.set_defaults(func=_cmd_distill)
 
     frames = sub.add_parser("frames", help="list frames and check their section invariant")
@@ -147,6 +175,11 @@ def build_parser():
     gate.add_argument("artifact")
     gate.add_argument("source")
     gate.set_defaults(func=_cmd_quote_gate)
+
+    anchors = sub.add_parser("anchor-gate", help="verify every cited [[anchor]] exists in the index")
+    anchors.add_argument("artifact")
+    anchors.add_argument("index")
+    anchors.set_defaults(func=_cmd_anchor_gate)
     return parser
 
 
