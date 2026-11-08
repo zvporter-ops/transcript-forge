@@ -125,11 +125,11 @@ CI runs the suite on Python 3.10 and 3.12, plus the frame invariant and a parser
 
 ## Related
 
-- [`hermes-ops`](https://github.com/YOUR_USER/hermes-ops) — watchdogs and health checks that keep the endpoint
+- [`hermes-ops`](https://github.com/zvporter-ops/hermes-ops) — watchdogs and health checks that keep the endpoint
   this pipeline calls alive
-- [`cgp`](https://github.com/YOUR_USER/cgp) — the same "answer only from what was retrieved" discipline,
+- [`cgp`](https://github.com/zvporter-ops/cgp) — the same "answer only from what was retrieved" discipline,
   applied to questions instead of transcripts
-- [`hermes-skills`](https://github.com/YOUR_USER/hermes-skills) — the skill set this pipeline was extracted from
+- [`hermes-skills`](https://github.com/zvporter-ops/hermes-skills) — the skill set this pipeline was extracted from
 
 ## License
 
