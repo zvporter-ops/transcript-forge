@@ -27,6 +27,7 @@ damaging thing an analysis can contain.
 ```bash
 git clone <this repo> transcript-forge
 cd transcript-forge
+pip install -e .        # optional; installs the `transcript-forge` command
 # no dependencies; Python 3.10+
 ```
 
@@ -116,8 +117,11 @@ Run 2026-11-03 against a live vLLM endpoint:
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v    # 12 tests
 ```
+
+CI runs the suite on Python 3.10 and 3.12, plus the frame invariant and a parser smoke test
+(`.github/workflows/ci.yml`).
 
 ## License
 
