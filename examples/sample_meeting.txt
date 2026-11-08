@@ -1,0 +1,29 @@
+00:00 - Dana Whitfield: Thanks everyone. This is the weekly planning call for the Ridgeline migration. We have forty minutes.
+00:22 - Marcus Lee: Quick status from engineering. The staging cluster is up, but the object store is still on the old provider. That blocks the load test.
+00:41 - Dana Whitfield: So the load test cannot start until the object store moves.
+00:45 - Marcus Lee: Correct. I can move it myself, but it needs a maintenance window because it breaks writes for about ten minutes.
+01:10 - Priya Raman: Ten minutes of write downtime is acceptable if it happens after six. We should not do it during the trading day.
+01:28 - Dana Whitfield: Let's decide. Marcus, do you own the object store move.
+01:35 - Marcus Lee: I own it. I'll schedule it for Thursday after six and send the window to this group by Wednesday noon.
+01:52 - Priya Raman: I need the window before I can tell support. Support gets questions whenever writes fail.
+02:04 - Dana Whitfield: Noted. Priya, you will notify support once Marcus sends the window.
+02:15 - Priya Raman: Yes. And I want a rollback plan written down, not verbal.
+02:30 - Marcus Lee: Fair. I will write the rollback steps into the same document as the window.
+03:02 - Dana Whitfield: Next item. Budget. The vendor quoted sixty-two thousand for the remaining storage, which is eleven thousand over what we set aside.
+03:20 - Marcus Lee: That quote includes three years of support we do not need. We already have support on the platform contract.
+03:38 - Priya Raman: I would rather renegotiate than ask for more budget. Finance rejected two overages this quarter.
+03:55 - Dana Whitfield: Decision: Priya renegotiates with the vendor and targets the fifty-one thousand line. If the vendor will not move, we come back to this group before spending anything.
+04:20 - Priya Raman: I'll have an answer by Friday.
+04:35 - Marcus Lee: One more thing. The load test needs a synthetic dataset and nobody has built it.
+04:52 - Dana Whitfield: Is that on anyone's list.
+04:58 - Marcus Lee: No. It fell off when we cut scope in August.
+05:15 - Dana Whitfield: Then it is open. Nobody owns the synthetic dataset yet. We are not pretending it is covered.
+05:30 - Priya Raman: I can draft the shape of the dataset, but I cannot build it. I don't have the schema knowledge.
+05:48 - Dana Whitfield: Okay. Priya drafts the shape by Monday, and we assign a builder on the next call. That is an open loop, and I am recording it as open.
+06:10 - Marcus Lee: Agreed. Also the old provider contract auto-renews in September. If we miss that date we pay for a year we don't use.
+06:30 - Dana Whitfield: Who handles vendor contracts.
+06:35 - Priya Raman: That is me, but I have not looked at the renewal date. I'll confirm it this week.
+06:50 - Dana Whitfield: Good. To summarize: Marcus owns the object store move and the rollback document. Priya owns the vendor renegotiation and the renewal date check. Priya drafts the dataset shape. The dataset builder is still unassigned.
+07:20 - Marcus Lee: That is right.
+07:22 - Priya Raman: Agreed.
+07:25 - Dana Whitfield: Thanks. We'll pick up the builder assignment next week.

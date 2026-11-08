@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Distillation output
+out/
+distill-*/
+distill-status.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,124 @@
+# transcript-forge
+
+Two-pass distillation with **verbatim-quote fidelity** for call transcripts. Runs against any
+OpenAI-compatible endpoint — local vLLM, llama.cpp server, or a hosted API. Standard library only.
+
+```
+Pass A  read the transcript under a frame  ->  analysis
+Pass B  read the source + Pass A's output  ->  audit (coverage gaps, quote violations, unsupported claims)
+Gate    every quoted span in the analysis must exist in the source
+```
+
+## Why two passes
+
+A single-shot "analyze this transcript" prompt produces a fluent document that quietly invents things:
+a number nobody said, a decision nobody made, a quote stitched together from two sentences. The failure is
+hard to see because the prose reads well.
+
+The two passes are **independent reads of the same source** on purpose. A model asked to check its own answer
+defends it; a model handed a document it did not write and told to audit it behaves like a reviewer.
+
+The quote gate is mechanical, not model-based: it extracts every quoted span from the artifact and checks it
+against the raw capture. A reconstruction in quotation marks is a fabricated quote, and that is the most
+damaging thing an analysis can contain.
+
+## Install
+
+```bash
+git clone <this repo> transcript-forge
+cd transcript-forge
+# no dependencies; Python 3.10+
+```
+
+## Configure
+
+| Variable | Meaning |
+|---|---|
+| `SPARK_VLLM_BASE_URL` | OpenAI-compatible base URL, e.g. `http://localhost:8000/v1` |
+| `SPARK_VLLM_API_KEY` | Bearer token (may be blank) |
+
+Both are also read from `$HERMES_HOME/.env` if present. `--base-url` overrides.
+
+## Use
+
+```bash
+# structural stats: format detection, segments, per-speaker turns/words
+python3 -m transcript_forge.cli extract examples/sample_meeting.txt
+
+# two-pass distill (frame auto-detected, or pass --frame meeting|teaching|interview)
+python3 -m transcript_forge.cli distill examples/sample_meeting.txt --out out/
+
+# verify a finished analysis against its source
+python3 -m transcript_forge.cli quote-gate out/sample_meeting/distill-passA.md examples/sample_meeting.txt
+```
+
+Output per transcript:
+
+| File | Contents |
+|---|---|
+| `distill-passA.md` | the analysis, frontmatter records frame, model id, and whether generation completed |
+| `distill-passB.md` | the audit: coverage gaps, quote violations, unsupported claims, verdict |
+| `distill-status.json` | completeness flags, missing sections, token usage |
+
+`status: OK` requires Pass A to finish with `finish_reason: stop`, Pass B to finish, **and** every heading the
+frame declares to be present. A run that wrote two files but missed a section reports `INCOMPLETE`.
+
+## Input formats
+
+| Shape | Example | Handling |
+|---|---|---|
+| timestamped | `00:12 - Speaker: text` | speaker + timestamp parsed, continuation lines folded in |
+| colon | `Speaker Name: text` | Fathom-style markdown export |
+| plain | no labels | paragraphs become unnamed turns; speaker stages are reported as unavailable |
+
+An unlabelled transcript yields `speaker=None`. The tool does not guess attribution — forcing speakers onto a
+transcript that has none manufactures content.
+
+## Frames
+
+A frame is a prompt plus the headings its output must contain. The distiller is generic; the frame carries
+the domain.
+
+| Frame | Extracts |
+|---|---|
+| `meeting` | decisions vs preferences vs actions, risks and open loops, owners |
+| `teaching` | the method as taught: sequence, named frameworks, demonstrations, departures from written material |
+| `interview` | first-hand claims vs second-hand reports, constraints, contradictions |
+
+Add a frame by appending to `FRAMES` in `transcript_forge/frames.py`. `validate_frame` enforces that every
+declared heading actually appears in the prompt — a frame that declares headings it never asks for ships a
+document whose shape was never requested, and the completeness check would pass against nothing.
+
+## The vLLM trap this repo exists to avoid
+
+Reasoning models served by vLLM need two settings that fail **silently**:
+
+1. **Thinking off belongs at the top level** of the request body as `chat_template_kwargs`. Nesting it inside
+   `extra_body` is accepted by the HTTP layer and ignored by the server, so the model keeps thinking, spends
+   the whole output budget on the trace, and returns `content: null` with `finish_reason: "length"`.
+2. **`max_tokens` must cover thinking plus the answer.** Budgets of 4k–8k produce truncated or empty content
+   on models that emit a long trace first. The default here is 16,000.
+
+Both are handled in `transcript_forge/llm.py`.
+
+## Verified
+
+Run 2026-11-03 against a live vLLM endpoint:
+
+- `extract` on the bundled sample → `format=timestamped segments=29 speakers=3` with per-speaker word counts.
+- `extract` on a colon-format sample → `format=colon segments=4 speakers=2`.
+- `distill` → `[OK] frame=meeting`, Pass A complete with all 6 declared sections, Pass B verdict `PASS`,
+  2,319 + 3,855 tokens.
+- `quote-gate` on the real output → clean (exit 0).
+- `quote-gate` on a doctored copy containing an invented quote → 1 violation, exit 1.
+- `frames` → all three frames report `OK` on the section invariant.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+MIT. See `LICENSE`.
