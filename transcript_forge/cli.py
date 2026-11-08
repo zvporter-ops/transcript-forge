@@ -11,11 +11,34 @@ from typing import Any
 from . import __version__
 from .analyze import analyze, load_config
 from .brief import coverage, load_config as load_brief_config, run as run_briefs
+from .citations import load_config as load_citation_config, verify_files
 from .anchors import anchor_gate, load_anchor_index
 from .distill import resolve_model, run_one
 from .extract import parse, quote_gate, to_dict
 from .frames import FRAMES, build_prompt, validate_frame
 from .llm import EndpointError, ModelError, load_env, resolve_endpoint, resolve_key
+
+
+def _cmd_citecheck(args):
+    try:
+        config = load_citation_config(args.config)
+    except Exception as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    report = verify_files(args.artifact, config)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for result in report["files"]:
+            status = "PASS" if result["ok"] else "FAIL"
+            source = result["source"] or "(no source resolved)"
+            print(f"{status} {result['path']} ({result['pairs_checked']} pair(s)) source={source}")
+            for finding in result["findings"]:
+                where = f"line {finding['line']}" if finding["line"] else "file"
+                print(f"  FINDING {finding['kind']} ({where}): {finding['detail']}")
+        print(f"TOTAL FINDINGS: {report['total_findings']} "
+              f"({report['files_failed']}/{len(report['files'])} file(s) failed)")
+    return 1 if report["total_findings"] else 0
 
 
 def _cmd_extract(args):
@@ -204,6 +227,12 @@ def build_parser():
     anchors.add_argument("artifact")
     anchors.add_argument("index")
     anchors.set_defaults(func=_cmd_anchor_gate)
+
+    cite = sub.add_parser("citecheck", help="verify quote/line citations against the source")
+    cite.add_argument("artifact", nargs="+", help="analysis markdown file(s)")
+    cite.add_argument("--config", help="JSON config: source keys, section labels, search roots")
+    cite.add_argument("--json", action="store_true")
+    cite.set_defaults(func=_cmd_citecheck)
     return parser
 
 

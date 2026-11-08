@@ -26,6 +26,12 @@ jobs:
         run: python -m transcript_forge.cli extract examples/sample_meeting.txt
       - name: Analysis smoke test
         run: python -m transcript_forge.cli analyze examples/sample_meeting.txt --out /tmp/analysis.json --window 8
+      - name: Citation check smoke test
+        run: python -m transcript_forge.cli citecheck examples/citation-check.md --config examples/citation-config.json
+      - name: Citation check catches a wrong speaker
+        run: |
+          printf '# Analysis\n\nSource: examples/citation-source.txt\n\nBen: "the ladder is not a ladder at all" [L1]\n' > /tmp/bad-cite.md
+          ! python -m transcript_forge.cli citecheck /tmp/bad-cite.md
       - name: Anchor gate smoke test
         run: python -m transcript_forge.cli anchor-gate examples/anchor-citations.md examples/anchors.json
       - name: Brief smoke test

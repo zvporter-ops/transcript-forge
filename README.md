@@ -51,6 +51,9 @@ python3 -m transcript_forge.cli distill examples/sample_meeting.txt --out out/
 
 # verify a finished analysis against its source
 python3 -m transcript_forge.cli quote-gate out/sample_meeting/distill-passA.md examples/sample_meeting.txt
+
+# verify quote/line citations and speaker attribution in a written analysis
+python3 -m transcript_forge.cli citecheck examples/citation-check.md
 ```
 
 Output per transcript:
@@ -89,6 +92,38 @@ the domain.
 Add a frame by appending to `FRAMES` in `transcript_forge/frames.py`. `validate_frame` enforces that every
 declared heading actually appears in the prompt — a frame that declares headings it never asks for ships a
 document whose shape was never requested, and the completeness check would pass against nothing.
+
+## Citation check (no model call)
+
+`citecheck` verifies a written analysis that cites its source by line — `Ana: "the ladder is not a
+ladder at all" [L42]`:
+
+| Finding | Meaning |
+|---|---|
+| `QUOTE-NOT-FOUND` | the quoted text is absent from the cited line ±2 |
+| `QUOTE-DISLOCATED` | the quote exists elsewhere in the source — the cite is wrong, not the quote |
+| `WRONG-ATTRIBUTION` | the speaker label before the quote is not the source's label for that line |
+| `UNCITED-QUOTE` | a quoted span with no line citation within 40 characters |
+| `UNATTRIBUTABLE-USED` | `_` used in speaker position, or a snake_case name token doing the same |
+| `MISSING-SOURCE-HEADER` | citations present but no resolvable `Source:` header |
+| `NO-TRAIL` | citations present but no `## Verification trail` section |
+
+```bash
+python3 -m transcript_forge.cli citecheck analysis.md --json
+python3 -m transcript_forge.cli citecheck *.md --config examples/citation-config.json
+```
+
+Accepted cite forms: `[L12]`, `[L12-L15]`, `line 12`, `lines 12-15`, `L12`, `l.12`. A quote takes
+only the citation nearest it; a quote with none adjacent is reported, never matched against every
+cite on the line. Ellipsis-fused quotes (`"first ... second"`) verify fragment by fragment, and
+matching is tolerant of the dropped spaces a PDF conversion leaves behind.
+
+`_` means *unknowable*, not a person. When it is used to attribute a turn, the file fails.
+
+Source resolution: a `Source:`/`Transcript:` header (keys configurable), then a backticked
+`raw/...` path in the body — which resolves and verifies, but reports `MISSING-SOURCE-HEADER`
+because prose is not a header. Relative paths resolve against the document, then `search_roots`
+from config.
 
 ## Briefs (no model call)
 

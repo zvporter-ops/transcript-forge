@@ -1,0 +1,8 @@
+{
+  "source_keys": ["Source", "Transcript"],
+  "section_labels": ["Key Themes", "Opening", "Speakers", "Action Item", "Participants"],
+  "trail_heading": "Verification trail",
+  "window": 2,
+  "search_roots": [],
+  "min_fragment": 6
+}
